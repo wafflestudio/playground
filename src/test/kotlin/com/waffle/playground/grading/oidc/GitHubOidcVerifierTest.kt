@@ -78,6 +78,13 @@ class GitHubOidcVerifierTest {
     }
 
     @Test
+    fun `requiredRef 가 빈 문자열이면 검사를 건너뛴다`() {
+        // 환경변수 기본값 ${VAR:} 은 null 이 아니라 "" 로 주입된다
+        val claims = verifier(requiredRef = "").verify(jwt(ref = "refs/heads/main"))
+        assertEquals("refs/heads/main", claims.ref)
+    }
+
+    @Test
     fun `필수 클레임이 없으면 거부한다`() {
         val incomplete = Jwt.withTokenValue("token")
             .header("alg", "RS256")

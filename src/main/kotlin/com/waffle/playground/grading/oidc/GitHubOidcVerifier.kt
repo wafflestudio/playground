@@ -44,7 +44,10 @@ class GitHubOidcVerifier(
     }
 
     private fun verifyRef(claims: GitHubOidcClaims) {
-        val required = properties.requiredRef ?: return
+        // 환경변수 기본값(${VAR:})은 null 이 아니라 빈 문자열로 들어온다.
+        // 빈 값은 "검사 안 함"으로 취급해야 한다.
+        val required = properties.requiredRef
+        if (required.isNullOrBlank()) return
         if (claims.ref != required) {
             throw OidcVerificationException("$required 에서만 채점할 수 있습니다 (요청: ${claims.ref})")
         }
