@@ -1,0 +1,87 @@
+name: grade
+
+# 채점 서버(POST /v1/grade)로 GitHub OIDC 토큰을 보내 채점을 요청한다.
+#
+# 사전 준비:
+#   Settings > Secrets and variables > Actions > Variables 에 GRADER_URL 추가
+#   예: https://xxxx.trycloudflare.com  (끝에 슬래시 없이)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # 이게 없으면 OIDC 토큰 발급 자체가 불가능하다
+  contents: read
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 채점 요청
+        env:
+          # 기본값은 운영 중인 채점 서버. fork 후 다른 서버로 보내려면
+          # Settings > Secrets and variables > Actions > Variables 에 GRADER_URL 추가
+          GRADER_URL: ${{ vars.GRADER_URL || 'http://152.69.238.248:8080' }}
+          GRADER_AUDIENCE: grader.wafflestudio
+          ASSIGNMENT: week3-linked-list
+        run: |
+          set -euo pipefail
+
+          if [ -z "${GRADER_URL}" ]; then
+            echo "::error::GRADER_URL 이 비어 있습니다. 워크플로우 기본값이 지워졌는지 확인하세요."
+            exit 1
+          fi
+
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "::error::OIDC 환경변수가 없습니다. 워크플로우에 permissions.id-token: write 가 있는지 확인하세요."
+            exit 1
+          fi
+
+          echo "::group::OIDC 토큰 발급"
+          # ACTIONS_ID_TOKEN_REQUEST_* 는 permissions.id-token: write 일 때만 주입된다.
+          # URL 에 이미 쿼리스트링이 있으므로 audience 는 & 로 붙인다.
+          TOKEN=$(curl -sS \
+            -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${GRADER_AUDIENCE}" \
+            | jq -r '.value')
+
+          if [ -z "${TOKEN}" ] || [ "${TOKEN}" = "null" ]; then
+            echo "::error::OIDC 토큰 발급 실패. permissions.id-token 설정을 확인하세요."
+            exit 1
+          fi
+          # 서명이 로그에 남지 않도록 마스킹
+          echo "::add-mask::${TOKEN}"
+          echo "토큰 발급 완료"
+          echo "::endgroup::"
+
+          echo "::group::토큰 클레임 (서버가 검증할 값)"
+          # base64url 패딩을 맞춰서 페이로드만 디코딩. 실패해도 잡을 죽이지 않는다.
+          PAYLOAD=$(echo "${TOKEN}" | cut -d. -f2 | tr '_-' '/+')
+          case $(( ${#PAYLOAD} % 4 )) in
+            2) PAYLOAD="${PAYLOAD}==" ;;
+            3) PAYLOAD="${PAYLOAD}=" ;;
+          esac
+          echo "${PAYLOAD}" | base64 -d 2>/dev/null \
+            | jq '{aud, repository, ref, sha, actor, run_id, job_workflow_ref}' \
+            || echo "(디코딩 생략)"
+          echo "::endgroup::"
+
+          echo "::group::POST ${GRADER_URL}/v1/grade"
+          HTTP=$(curl -sS -o response.json -w '%{http_code}' \
+            --connect-timeout 10 --max-time 30 \
+            -X POST "${GRADER_URL}/v1/grade" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"assignment\":\"${ASSIGNMENT}\"}")
+          echo "::endgroup::"
+
+          echo "HTTP ${HTTP}"
+          jq . response.json 2>/dev/null || cat response.json
+
+          if [ "${HTTP}" -ge 400 ]; then
+            echo "::error::채점 요청 실패 (HTTP ${HTTP})"
+            exit 1
+          fi
+          echo "::notice::채점 요청 접수됨 (HTTP ${HTTP})"
