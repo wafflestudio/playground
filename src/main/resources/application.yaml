@@ -1,3 +1,39 @@
 spring:
   application:
     name: playground
+
+  # 로컬 개발 기본값은 docker 로 띄운 throwaway MySQL 을 가리킨다.
+  # 운영 서버는 systemd EnvironmentFile 로 아래 값을 덮어쓴다.
+  #   docker run -d --name playground-mysql \
+  #     -e MYSQL_DATABASE=playground -e MYSQL_USER=playground \
+  #     -e MYSQL_PASSWORD=playground -e MYSQL_ROOT_PASSWORD=root \
+  #     -p 3307:3306 mysql:8.4
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3307/playground?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${SPRING_DATASOURCE_USERNAME:playground}
+    password: ${SPRING_DATASOURCE_PASSWORD:playground}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+grader:
+  oidc:
+    issuer: https://token.actions.githubusercontent.com
+    jwk-set-uri: https://token.actions.githubusercontent.com/.well-known/jwks
+    # 워크플로우가 core.getIDToken(audience) 로 요청해야 하는 값
+    audience: ${GRADER_OIDC_AUDIENCE:grader.wafflestudio}
+    # 비어 있으면 워크플로우 검사를 건너뛴다. fork 테스트 중에는 비워두고,
+    # reusable workflow 로 전환한 뒤 채워서 우회 경로를 막는다.
+    allowed-workflow-refs: []
+    # main 전용 정책을 걸려면 refs/heads/main
+    required-ref: ${GRADER_OIDC_REQUIRED_REF:}
+
+logging:
+  level:
+    com.waffle.playground: DEBUG
