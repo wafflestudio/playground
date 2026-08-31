@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>제출 목록 · playground</title>
+  <style>
+    :root {
+      --bg:#fbfbfa; --fg:#1c1b19; --muted:#6f6b64; --line:#e6e3dd; --card:#fff;
+      --accent:#2d6a4f; --ok:#2d6a4f; --fail:#b4442e; --err:#8a5a1a; --wait:#6f6b64;
+      --okbg:#e7f2ec; --failbg:#f8e7e2; --errbg:#f6eddb; --waitbg:#eeece8;
+      --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+    }
+    @media (prefers-color-scheme:dark){:root{
+      --bg:#161513;--fg:#eceae5;--muted:#9a958c;--line:#302e2a;--card:#1e1d1a;
+      --accent:#74c69d;--ok:#74c69d;--fail:#e08a72;--err:#d9a441;--wait:#9a958c;
+      --okbg:#1c2b23;--failbg:#2e1f1a;--errbg:#2b2417;--waitbg:#26241f;
+    }}
+    *{box-sizing:border-box;}
+    body{margin:0;background:var(--bg);color:var(--fg);
+      font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif;}
+    .wrap{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,44px) 20px;}
+    header.top{margin-bottom:26px;}
+    .brand{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--accent);font-weight:600;letter-spacing:.02em;}
+    .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);
+      box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent);}
+    h1{margin:10px 0 2px;font-size:clamp(24px,5vw,32px);letter-spacing:-.02em;}
+    .count{color:var(--muted);font-size:14px;}
+    .layout{display:grid;grid-template-columns:1fr 240px;gap:28px;align-items:start;}
+    @media (max-width:760px){.layout{grid-template-columns:1fr;}
+      aside{order:-1;position:static!important;}}
+
+    /* 리스트 */
+    ul.items{list-style:none;margin:0;padding:0;}
+    li.item{margin-bottom:10px;}
+    a.card{display:block;text-decoration:none;color:inherit;background:var(--card);
+      border:1px solid var(--line);border-radius:11px;padding:14px 16px;
+      transition:border-color .12s,transform .12s;}
+    a.card:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));transform:translateY(-1px);}
+    .row1{display:flex;align-items:center;gap:10px;margin-bottom:7px;}
+    .repo{font-weight:640;font-size:15px;}
+    .sha{font-family:var(--mono);font-size:12px;color:var(--muted);}
+    .badge{margin-left:auto;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px;
+      letter-spacing:.02em;white-space:nowrap;}
+    .badge.ok{color:var(--ok);background:var(--okbg);}
+    .badge.fail{color:var(--fail);background:var(--failbg);}
+    .badge.err{color:var(--err);background:var(--errbg);}
+    .badge.wait{color:var(--wait);background:var(--waitbg);}
+    .row2{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;flex-wrap:wrap;}
+    .row2 .summary{color:var(--fg);font-weight:560;}
+    .meter{width:100%;height:4px;border-radius:3px;background:var(--line);margin-top:9px;overflow:hidden;}
+    .meter > i{display:block;height:100%;border-radius:3px;background:var(--ok);}
+    .sep::before{content:"·";margin-right:12px;color:var(--line);}
+
+    /* 필터 사이드바 */
+    aside{position:sticky;top:24px;}
+    .panel{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:6px;}
+    .panel h2{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);
+      margin:10px 12px 6px;font-weight:600;}
+    .filter{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit;
+      padding:8px 12px;border-radius:8px;font-size:13.5px;}
+    .filter:hover{background:var(--waitbg);}
+    .filter.active{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-weight:640;}
+    .filter .n{margin-left:auto;font-size:12px;color:var(--muted);font-family:var(--mono);}
+    .filter.active .n{color:var(--accent);}
+    .filter .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .empty{color:var(--muted);padding:40px 4px;text-align:center;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <span class="brand"><span class="dot"></span>playground grader</span>
+      <h1>제출 목록</h1>
+      <div class="count">
+        <span th:if="${selectedRepo}" th:text="'필터: ' + ${selectedRepo} + ' · '">필터</span>
+        <span th:text="${total} + '건'">0건</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <main>
+        <ul class="items" th:if="${!items.isEmpty()}">
+          <li class="item" th:each="it : ${items}">
+            <a class="card" th:href="@{/submissions/{id}(id=${it.id})}">
+              <div class="row1">
+                <span class="repo" th:text="${it.repository}">owner/repo</span>
+                <span class="sha" th:text="${it.shortSha}">a1b2c3d</span>
+                <span class="badge" th:classappend="${it.statusClass}" th:text="${it.statusLabel}">성공</span>
+              </div>
+              <div class="row2">
+                <span class="summary" th:text="${it.summary}">5 / 5 통과</span>
+                <span class="sep" th:text="${it.assignment}">week3</span>
+                <span class="sep" th:text="'@' + ${it.actor}">@actor</span>
+                <span class="sep" th:text="${it.relativeTime}">3분 전</span>
+              </div>
+              <div class="meter" th:if="${it.passRatio != null}">
+                <i th:style="'width:' + ${it.passRatio} + '%'"></i>
+              </div>
+            </a>
+          </li>
+        </ul>
+        <div class="empty" th:if="${items.isEmpty()}">
+          아직 제출이 없습니다. 워크플로우를 돌리면 여기에 나타납니다.
+        </div>
+      </main>
+
+      <aside>
+        <div class="panel">
+          <h2>레포지토리</h2>
+          <a class="filter" th:classappend="${selectedRepo == null} ? 'active'" th:href="@{/}">
+            <span class="name">전체</span>
+            <span class="n" th:text="${total}">0</span>
+          </a>
+          <a class="filter" th:each="r : ${repositories}"
+             th:classappend="${selectedRepo == r.repository} ? 'active'"
+             th:href="@{/(repo=${r.repository})}">
+            <span class="name" th:text="${r.repository}">owner/repo</span>
+            <span class="n" th:text="${r.count}">0</span>
+          </a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</body>
+</html>

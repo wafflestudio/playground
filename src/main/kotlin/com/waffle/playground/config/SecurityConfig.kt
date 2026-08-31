@@ -4,6 +4,7 @@ import com.waffle.playground.grading.oidc.GitHubOidcProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import jakarta.servlet.DispatcherType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
@@ -66,7 +67,8 @@ class SecurityConfig {
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
-                it.requestMatchers("/", "/favicon.ico", "/css/**", "/js/**", "/images/**").permitAll()
+                it.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
+                    .requestMatchers("/", "/submissions/**", "/favicon.ico", "/css/**", "/js/**", "/images/**").permitAll()
                     .requestMatchers("/v1/**").authenticated()
                     .anyRequest().denyAll()
             }
