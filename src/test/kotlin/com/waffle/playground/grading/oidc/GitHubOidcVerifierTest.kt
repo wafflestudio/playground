@@ -38,8 +38,13 @@ class GitHubOidcVerifierTest {
     private fun verifier(
         allowed: List<String> = listOf(ourWorkflow),
         requiredRef: String? = "refs/heads/main",
+        allowedOwners: List<String> = listOf("student"),
     ) = GitHubOidcVerifier(
-        GitHubOidcProperties(allowedWorkflowRefs = allowed, requiredRef = requiredRef),
+        GitHubOidcProperties(
+            allowedOwners = allowedOwners,
+            allowedWorkflowRefs = allowed,
+            requiredRef = requiredRef,
+        ),
     )
 
     @Test
@@ -82,6 +87,32 @@ class GitHubOidcVerifierTest {
         // 환경변수 기본값 ${VAR:} 은 null 이 아니라 "" 로 주입된다
         val claims = verifier(requiredRef = "").verify(jwt(ref = "refs/heads/main"))
         assertEquals("refs/heads/main", claims.ref)
+    }
+
+    @Test
+    fun `허용된 소유자면 통과한다`() {
+        val claims = verifier(allowedOwners = listOf("student")).verify(jwt())
+        assertEquals("student", claims.repositoryOwner)
+    }
+
+    @Test
+    fun `허용되지 않은 소유자는 거부한다`() {
+        assertFailsWith<OidcVerificationException> {
+            verifier(allowedOwners = listOf("someone-else")).verify(jwt())
+        }
+    }
+
+    @Test
+    fun `소유자 비교는 대소문자를 무시한다`() {
+        // GitHub username 은 대소문자를 구분하지 않는다
+        val claims = verifier(allowedOwners = listOf("STUDENT")).verify(jwt())
+        assertEquals("student", claims.repositoryOwner)
+    }
+
+    @Test
+    fun `allowedOwners 가 비어있으면 소유자 검사를 건너뛴다`() {
+        val claims = verifier(allowedOwners = emptyList()).verify(jwt())
+        assertEquals("student", claims.repositoryOwner)
     }
 
     @Test

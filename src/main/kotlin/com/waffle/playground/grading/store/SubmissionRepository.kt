@@ -3,6 +3,8 @@ package com.waffle.playground.grading.store
 import com.waffle.playground.grading.domain.Submission
 import com.waffle.playground.grading.domain.SubmissionStatus
 import com.waffle.playground.grading.domain.TestCaseResult
+import com.waffle.playground.grading.engine.GradingEngine
+import org.springframework.transaction.annotation.Transactional
 import java.sql.ResultSet
 import java.time.LocalDateTime
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -76,6 +78,70 @@ class SubmissionRepository(
         ).query { rs, _ ->
             RepoCount(rs.getString("repository"), rs.getInt("cnt"))
         }.list()
+
+    /**
+     * RECEIVED 제출 하나를 GRADING 으로 원자적으로 전환하고 그 제출을 돌려준다.
+     * 두 폴러가 같은 제출을 잡는 것을 UPDATE ... WHERE status='RECEIVED' 로 막는다.
+     */
+    @Transactional
+    fun claimNextReceived(): Submission? {
+        val id = jdbc.sql(
+            "SELECT id FROM submissions WHERE status='RECEIVED' ORDER BY created_at LIMIT 1",
+        ).query(String::class.java).optional().orElse(null) ?: return null
+
+        val claimed = jdbc.sql(
+            "UPDATE submissions SET status='GRADING' WHERE id=:id AND status='RECEIVED'",
+        ).param("id", id).update()
+
+        return if (claimed > 0) findById(id) else null
+    }
+
+    /** 채점 결과 요약 저장. */
+    fun saveResult(
+        id: String,
+        status: SubmissionStatus,
+        counts: GradingEngine.Counts?,
+        durationMs: Int?,
+        errorLog: String?,
+    ) {
+        jdbc.sql(
+            """
+            UPDATE submissions
+               SET status=:status, tests_total=:total, tests_passed=:passed,
+                   tests_failed=:failed, duration_ms=:dur, error_log=:err,
+                   finished_at=NOW(3)
+             WHERE id=:id
+            """.trimIndent(),
+        )
+            .param("id", id)
+            .param("status", status.name)
+            .param("total", counts?.total)
+            .param("passed", counts?.passed)
+            .param("failed", counts?.failed)
+            .param("dur", durationMs)
+            .param("err", errorLog)
+            .update()
+    }
+
+    fun insertTestCases(submissionId: String, cases: List<TestCaseResult>) {
+        for (c in cases) {
+            jdbc.sql(
+                """
+                INSERT INTO test_case_results
+                  (submission_id, class_name, test_name, passed, duration_ms, message, ordinal)
+                VALUES (:sid, :cls, :name, :passed, :dur, :msg, :ord)
+                """.trimIndent(),
+            )
+                .param("sid", submissionId)
+                .param("cls", c.className)
+                .param("name", c.testName)
+                .param("passed", c.passed)
+                .param("dur", c.durationMs)
+                .param("msg", c.message)
+                .param("ord", c.ordinal)
+                .update()
+        }
+    }
 
     fun findById(id: String): Submission? =
         jdbc.sql("SELECT * FROM submissions WHERE id = :id")

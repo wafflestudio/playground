@@ -10,6 +10,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      assignment:
+        description: "채점할 과제 id (예: assignment1)"
+        required: true
+        default: assignment1
+        type: string
 
 permissions:
   id-token: write   # 이게 없으면 OIDC 토큰 발급 자체가 불가능하다
@@ -25,7 +31,8 @@ jobs:
           # Settings > Secrets and variables > Actions > Variables 에 GRADER_URL 추가
           GRADER_URL: ${{ vars.GRADER_URL || 'http://152.69.238.248:8080' }}
           GRADER_AUDIENCE: grader.wafflestudio
-          ASSIGNMENT: week3-linked-list
+          # 수동 실행 시 입력한 과제, push 트리거면 기본 과제
+          ASSIGNMENT: ${{ inputs.assignment || 'assignment1' }}
         run: |
           set -euo pipefail
 

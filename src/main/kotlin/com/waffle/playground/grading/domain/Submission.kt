@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 /** 채점 제출 1건의 상태. */
 enum class SubmissionStatus {
     RECEIVED,        // 접수만 됨 (채점 엔진 대기)
+    GRADING,         // 채점 진행 중
     SUCCEEDED,       // 전부 통과
     TESTS_FAILED,    // 일부 실패
     COMPILE_ERROR,   // 컴파일 실패 (0점)

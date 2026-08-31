@@ -1,0 +1,12 @@
+# 과제 채점 정의.
+id: assignment1
+name: "ULID / 상태 파싱 검증"
+
+# 학생 워크스페이스에서 지우고 우리 것으로 덮을 경로(prefix).
+# 요청대로 "테스트 코드만" 교체한다. 학생의 src/main, build 설정은 유지.
+# (build 파일까지 넣으면 tasks.test 비활성 우회를 막을 수 있으나 이번엔 test 만.)
+overwrite:
+  - src/test
+
+# overlay/ 아래 파일들을 학생 워크스페이스의 같은 경로로 복사한다.
+timeoutSeconds: 240

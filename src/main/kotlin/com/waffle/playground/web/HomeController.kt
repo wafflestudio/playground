@@ -46,6 +46,7 @@ class HomeController(
 
     private fun Submission.summaryText(): String = when (status) {
         SubmissionStatus.RECEIVED -> "채점 대기"
+        SubmissionStatus.GRADING -> "채점 중"
         SubmissionStatus.COMPILE_ERROR -> "컴파일 에러"
         SubmissionStatus.ERROR -> "실행 오류"
         else -> "${testsPassed ?: 0} / ${testsTotal ?: 0} 통과"
@@ -74,6 +75,7 @@ class HomeController(
 
 fun SubmissionStatus.label(): String = when (this) {
     SubmissionStatus.RECEIVED -> "대기"
+    SubmissionStatus.GRADING -> "채점 중"
     SubmissionStatus.SUCCEEDED -> "성공"
     SubmissionStatus.TESTS_FAILED -> "실패"
     SubmissionStatus.COMPILE_ERROR -> "컴파일 에러"
@@ -85,6 +87,7 @@ fun SubmissionStatus.cssClass(): String = when (this) {
     SubmissionStatus.TESTS_FAILED -> "fail"
     SubmissionStatus.COMPILE_ERROR, SubmissionStatus.ERROR -> "err"
     SubmissionStatus.RECEIVED -> "wait"
+    SubmissionStatus.GRADING -> "wait"
 }
 
 /** "3분 전" 형태. */

@@ -17,10 +17,32 @@ class GitHubOidcVerifier(
     fun verify(jwt: Jwt): GitHubOidcClaims {
         val claims = GitHubOidcClaims.from(jwt)
 
+        verifyOwner(claims)
         verifyWorkflow(claims)
         verifyRef(claims)
 
         return claims
+    }
+
+    /**
+     * 채점 요청을 보낼 수 있는 사람(레포 소유자)을 화이트리스트로 제한한다.
+     * repository_owner 는 GitHub 이 서명한 값이라 위조할 수 없다.
+     * 세미나 인원이 fork 한 레포는 owner 가 각자의 계정이 되므로,
+     * 그 계정들만 등록하면 등록되지 않은 사람의 요청은 거부된다.
+     */
+    private fun verifyOwner(claims: GitHubOidcClaims) {
+        if (properties.allowedOwners.isEmpty()) {
+            log.warn(
+                "grader.oidc.allowed-owners 가 비어 있어 소유자 검사를 건너뜁니다. " +
+                    "실제 채점 전에 세미나 인원 계정을 등록하세요. (요청 소유자: {})",
+                claims.repositoryOwner,
+            )
+            return
+        }
+        val allowed = properties.allowedOwners.map { it.lowercase() }.toSet()
+        if (claims.repositoryOwner.lowercase() !in allowed) {
+            throw OidcVerificationException("채점이 허용되지 않은 소유자입니다: ${claims.repositoryOwner}")
+        }
     }
 
     /**
