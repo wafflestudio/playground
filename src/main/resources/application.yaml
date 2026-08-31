@@ -23,6 +23,8 @@ server:
   port: ${SERVER_PORT:8080}
 
 grader:
+  # 학생에게 돌려줄 결과 페이지 base URL (워크플로우 응답에 포함)
+  public-url: ${GRADER_PUBLIC_URL:http://localhost:8080}
   oidc:
     issuer: https://token.actions.githubusercontent.com
     jwk-set-uri: https://token.actions.githubusercontent.com/.well-known/jwks

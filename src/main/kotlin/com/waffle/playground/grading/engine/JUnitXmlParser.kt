@@ -36,7 +36,8 @@ class JUnitXmlParser {
                 for (i in 0 until testcases.length) {
                     val tc = testcases.item(i) as Element
                     val className = tc.getAttribute("classname")
-                    val name = tc.getAttribute("name")
+                    // JUnit 은 Kotlin 백틱 테스트명에 "()" 를 붙인다. 표시용으로 제거.
+                    val name = tc.getAttribute("name").removeSuffix("()")
                     val timeMs = (tc.getAttribute("time").toDoubleOrNull()?.times(1000))?.toInt()
 
                     val failure = tc.getElementsByTagName("failure").item(0) as? Element
